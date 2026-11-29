@@ -33,6 +33,7 @@ struct SettingsTab: View {
     /// integration detail. Each section expands only when it is needed.
     @State private var expanded: Set<String> = []
     @ObservedObject private var mouse = MouseController.shared
+    @StateObject private var services = BackgroundServicesModel()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 46) {
@@ -52,6 +53,7 @@ struct SettingsTab: View {
                     section("Quick open", hint: "icons at \(Int(iconScale * 100))%", order: 4) { quickOpen }
                     section("Push to talk", hint: state.pushToTalk.enabled ? "on" : "off", order: 5) { PushToTalkSettingsView(state: state) }
                     section("Mouse", hint: mouse.devices.devices.contains { $0.connected } ? "\(mouse.devices.devices.first { $0.connected }?.name ?? "connected")" : "no mouse with extra buttons", order: 7) { MouseSettingsView(mouse: mouse) }
+                    section("Background services", hint: "\(services.onCount) of \(services.installedCount) on", order: 8) { BackgroundServicesView(model: services) }
                     section("Voice timing", hint: "\(VoiceTuning.endpointingMs) ms before he answers", order: 6) { voice }
                 }
                 .frame(width: 380)

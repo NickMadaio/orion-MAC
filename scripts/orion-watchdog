@@ -23,6 +23,7 @@ import { normalise } from "./lib/watchdog/machine.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const STATE = process.env.ORION_WATCHDOG_STATE || join(homedir(), ".openclaw/orion-controlled/watchdog.json");
+const SERVICES = process.env.ORION_SERVICES_STATE || join(homedir(), ".openclaw/orion-controlled/services.json");
 const NOTIFY = process.env.ORION_NOTIFY_BIN || join(ROOT, "scripts/orion-notify");
 
 const args = process.argv.slice(2);
@@ -41,6 +42,10 @@ const readState = async () => {
   try { return JSON.parse(await readFile(STATE, "utf8")); } catch { return null; }
 };
 
+const readServices = async () => {
+  try { return JSON.parse(await readFile(SERVICES, "utf8")); } catch { return null; }
+};
+
 const writeState = async (state) => {
   await mkdir(dirname(STATE), { recursive: true });
   const tmp = `${STATE}.tmp-${randomBytes(4).toString("hex")}`;
@@ -56,7 +61,7 @@ const notify = async (event, text) => {
 if (command === "status") {
   const state = normalise(await readState());
   if (json) console.log(JSON.stringify(state, null, 2));
-  else console.log(formatStatus(state, Date.now()));
+  else console.log(formatStatus(state, Date.now(), await readServices()));
   process.exit(0);
 }
 if (command) {
@@ -65,12 +70,13 @@ if (command) {
 }
 
 const result = await runPass(
-  { fetch, run, readState, writeState, notify, now: () => Date.now(), uid: process.getuid() },
+  { fetch, run, readState, readServices, writeState, notify, now: () => Date.now(), uid: process.getuid() },
   { dryRun },
 );
 if (json) {
   console.log(JSON.stringify(result, null, 2));
 } else {
+  if (result.suspended) console.log(`${result.dryRun ? "[dry-run] " : ""}suspended: Orion was fully shut down from the app, so the watchdog is standing by (no relaunches, no alerts)`);
   const down = Object.entries(result.probes).filter(([, up]) => !up).map(([name]) => name);
   console.log(`${result.dryRun ? "[dry-run] " : ""}${down.length ? `down: ${down.join(", ")}` : "all healthy"}`);
   for (const a of result.actions) console.log(`  ${dryRun ? "would " : ""}${a.type}${a.component ? ` ${a.component}` : ""}`);

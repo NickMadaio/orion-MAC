@@ -64,7 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarController.install()
 
         // The iPhone link helper embedded in this bundle (PhoneLink.swift).
-        PhoneLink.ensureRunning()
+        // Reconcile also settles the phone link (on: ensureRunning; off: unregistered).
+        BackgroundServices.reconcileAtLaunch()
 
         // Screen requests from the gateway run here, under this app's Accessibility grant (ComputerRelayHost.swift).
         ComputerRelayHost.shared.start()

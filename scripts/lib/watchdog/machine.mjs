@@ -1,7 +1,7 @@
 // Pure state machine. No I/O: (state, probes, now) -> { state, actions, alerts }.
 // actions: { type: "relaunch", component } | { type: "warm" }
 // alerts:  { type: "down" | "recovered", component, since }
-import { ALERT_MIN_GAP_MS, BACKOFF_BASE_MS, BACKOFF_MAX_MS, COMPONENTS, RELAUNCH } from "./config.mjs";
+import { ALERT_MIN_GAP_MS, BACKOFF_BASE_MS, BACKOFF_MAX_MS, COMPONENTS, RELAUNCH, SERVICE_LABEL } from "./config.mjs";
 
 export const emptyComponent = () => ({ status: "up", since: null, attempts: 0, lastAttemptAt: null, alertedDown: false });
 export const emptyState = () => ({
@@ -24,13 +24,26 @@ export function normalise(raw) {
   return { ...base, components, lastAlertAt: raw.lastAlertAt ?? null, pendingWarm: raw.pendingWarm === true };
 }
 
+/** Reads the app's services.json. Missing or unparsable = nothing disabled, no shutdown. */
+export function normaliseServices(raw) {
+  const disabled = Array.isArray(raw?.disabled) ? raw.disabled.filter((l) => typeof l === "string") : [];
+  return { disabled, shutdown: raw?.shutdown === true };
+}
+
+/** Components the user switched off (or all of them on shutdown). */
+export function disabledComponents(services) {
+  const { disabled, shutdown } = normaliseServices(services);
+  if (shutdown) return [...COMPONENTS];
+  return COMPONENTS.filter((c) => SERVICE_LABEL[c] && disabled.includes(SERVICE_LABEL[c]));
+}
+
 const relaunchDue = (comp, now) => !comp.lastAttemptAt || now - comp.lastAttemptAt >= backoffMs(comp.attempts);
 
 /**
  * probes: { ollama, app, link, gateway } booleans.
  * The link is not kicked while the app is down: relaunching the app re-registers it.
  */
-export function step(prev, probes, now) {
+export function step(prev, probes, now, { disabled = [] } = {}) {
   const state = normalise(prev);
   const actions = [];
   const alerts = [];
@@ -40,6 +53,13 @@ export function step(prev, probes, now) {
 
   for (const name of COMPONENTS) {
     const was = state.components[name];
+
+    // Intentionally off: no action, no alert, and no down-state to fire the moment it is re-enabled.
+    if (disabled.includes(name)) {
+      components[name] = { ...emptyComponent(), since: was.since };
+      if (name === "ollama") pendingWarm = false; // no models to warm while it is off
+      continue;
+    }
 
     if (probes[name] === true) {
       if (was.status === "down") {

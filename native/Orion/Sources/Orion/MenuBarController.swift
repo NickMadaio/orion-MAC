@@ -109,6 +109,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         preferences.target = self
         menu.addItem(preferences)
 
+        let shutdown = NSMenuItem(title: "Full Shutdown…", action: #selector(fullShutdown), keyEquivalent: "")
+        shutdown.target = self
+        menu.addItem(shutdown)
+
         let quit = NSMenuItem(title: "Quit Orion", action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -240,6 +244,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openPreferences() {
         onOpenPreferences()
+    }
+
+    @MainActor @objc private func fullShutdown() {
+        BackgroundServices.confirmFullShutdown()
     }
 
     @objc private func quit() {

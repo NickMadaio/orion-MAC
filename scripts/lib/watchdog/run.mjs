@@ -1,7 +1,7 @@
 // One watchdog pass with every side effect injected:
-// deps = { fetch, run(cmd,args), readState(), writeState(s), now(), uid, notify(event, text) }
+// deps = { fetch, run(cmd,args), readState(), readServices(), writeState(s), now(), uid, notify(event, text) }
 import { RELAUNCH } from "./config.mjs";
-import { normalise, step } from "./machine.mjs";
+import { disabledComponents, normalise, normaliseServices, step } from "./machine.mjs";
 import { probeAll } from "./probes.mjs";
 import { warmAll } from "./warm.mjs";
 
@@ -21,9 +21,17 @@ export async function runPass(deps, { dryRun = false } = {}) {
   const run = (cmd, args) => deps.run(cmd, sub(args, deps.uid));
   const probes = await probeAll({ fetch: deps.fetch, run });
   const prev = normalise(await deps.readState());
-  const { state, actions, alerts } = step(prev, probes, now);
+  const services = normaliseServices(deps.readServices ? await deps.readServices() : null);
+  const stepped = step(prev, probes, now, { disabled: disabledComponents(services) });
+  // Full shutdown: the user stopped everything on purpose. Probe and record, but do nothing and say nothing.
+  const { state } = stepped;
+  const actions = services.shutdown ? [] : stepped.actions;
+  const alerts = services.shutdown ? [] : stepped.alerts;
 
-  const report = { at: new Date(now).toISOString(), dryRun, probes, actions, alerts, warm: null, errors: [] };
+  const report = {
+    at: new Date(now).toISOString(), dryRun, probes, actions, alerts, warm: null, errors: [],
+    ...(services.shutdown ? { suspended: "shutdown" } : {}),
+  };
   if (dryRun) return { ...report, state };
 
   let next = state;

@@ -23,5 +23,12 @@ export const WARM_TIMEOUT_MS = 180_000;
 export const RELAUNCH = Object.freeze({
   ollama: Object.freeze({ cmd: "/usr/bin/open", args: ["-g", "-a", "Ollama"] }),
   app: Object.freeze({ cmd: "/usr/bin/open", args: ["-a", "Orion"] }),
-  link: Object.freeze({ cmd: "/bin/launchctl", args: ["kickstart", "gui/{uid}/com.nickmadaio.orion.link"] }),
+  link: Object.freeze({ cmd: "/usr/bin/open", args: ["-g", "/Applications/Orion.app/Contents/Library/LoginItems/ORION Link.app"] }),
+});
+
+/** Launchd labels of the togglable services, as written to services.json by the app. the app is not togglable. */
+export const SERVICE_LABEL = Object.freeze({
+  ollama: "com.ollama.ollama",
+  link: "com.nickmadaio.orion.link",
+  gateway: "ai.openclaw.gateway",
 });

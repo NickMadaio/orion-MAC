@@ -18,8 +18,8 @@ export async function probeAll({ fetch, run }) {
     httpOk(fetch, `${OLLAMA_URL}/api/version`),
     httpOk(fetch, GATEWAY_URL),
     safe("/usr/bin/pgrep", ["-f", "Orion.app/Contents/MacOS/Orion"]).then((r) => r.code === 0),
-    safe("/bin/launchctl", ["print", "gui/{uid}/com.nickmadaio.orion.link"])
-      .then((r) => r.code === 0 && /state = running/.test(r.stdout)),
+    // The link is an SMAppService login item with a generated launchd label, so probe the process by name.
+    safe("/usr/bin/pgrep", ["-x", "ORION Link"]).then((r) => r.code === 0),
   ]);
   return { ollama, gateway, app, link };
 }

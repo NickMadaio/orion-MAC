@@ -136,18 +136,21 @@ test("warmAll reports failures without throwing", async () => {
 });
 
 // ---- runPass with injected I/O ----
-function world({ up = ALL_UP, state = null, warmOk = true } = {}) {
+function world({ up = ALL_UP, state = null, warmOk = true, services = null } = {}) {
   const log = { runs: [], fetches: [], notes: [], written: null };
   const deps = {
     uid: 501,
     now: () => T0,
     readState: async () => state,
+    readServices: async () => services,
     writeState: async (s) => { log.written = s; },
     notify: async (event, text) => { log.notes.push({ event, text }); },
     run: async (cmd, args) => {
       log.runs.push([cmd, ...args]);
-      if (cmd.endsWith("pgrep")) return { code: up.app ? 0 : 1, stdout: "" };
-      if (args[0] === "print") return { code: up.link ? 0 : 113, stdout: up.link ? "state = running" : "" };
+      if (cmd.endsWith("pgrep")) {
+        const isLink = args.includes("ORION Link");
+        return { code: (isLink ? up.link : up.app) ? 0 : 1, stdout: "" };
+      }
       return { code: 0, stdout: "" };
     },
     fetch: async (url, init) => {
@@ -217,7 +220,7 @@ test("runPass: gateway down never runs a command against the gateway", async () 
   const { deps, log } = world({ up: { ...ALL_UP, gateway: false } });
   await runPass(deps);
   await runPass({ ...deps, readState: async () => log.written });
-  assert.ok(!log.runs.some((c) => c.join(" ").includes("openclaw") || c.includes("kickstart")));
+  assert.ok(!log.runs.some((c) => c.join(" ").includes("openclaw") || c.join(" ").includes("ORION Link.app")));
 });
 
 test("formatStatus shows what is down and since when", () => {
@@ -225,4 +228,106 @@ test("formatStatus shows what is down and since when", () => {
   const out = formatStatus(s, T0 + 90 * MIN);
   assert.match(out, /Ollama\s+DOWN\s+since 2030-01-01T12:00:00.000Z \(1 h 30 min\); 1 relaunch/);
   assert.match(out, /Gateway\s+up/);
+});
+
+// ---- services.json: user toggles and full shutdown ----
+const LINK = "com.nickmadaio.orion.link";
+const GATEWAY = "ai.openclaw.gateway";
+const ALL_DOWN = { ollama: false, app: false, link: false, gateway: false };
+const relaunched = (log) => log.runs.filter((c) => c[0] === "/usr/bin/open" || c.join(" ").includes("ORION Link.app"));
+
+test("services: shutdown suppresses relaunch, warm and alerts across passes", async () => {
+  const { deps, log } = world({ up: ALL_DOWN, services: { version: 1, disabled: [], shutdown: true } });
+  const first = await runPass(deps);
+  assert.equal(first.suspended, "shutdown");
+  const second = await runPass({ ...deps, now: () => T0 + 5 * MIN, readState: async () => log.written });
+  assert.deepEqual(relaunched(log), []);
+  assert.deepEqual(log.notes, []);
+  assert.deepEqual(second.actions, []);
+  assert.ok(log.written);
+  assert.ok(!log.fetches.some((f) => f.method === "POST"));
+});
+
+test("services: shutdown while ollama pendingWarm does not warm", async () => {
+  const { deps, log } = world({ state: { ...emptyState(), pendingWarm: true }, services: { shutdown: true } });
+  await runPass(deps);
+  assert.ok(!log.fetches.some((f) => f.method === "POST"));
+});
+
+test("services: disabled link is not relaunched while the app still is", async () => {
+  const { deps, log } = world({ up: { ...ALL_UP, app: false, link: false }, services: { disabled: [LINK], shutdown: false } });
+  const r = await runPass(deps);
+  assert.deepEqual(r.actions, [{ type: "relaunch", component: "app" }]);
+  assert.ok(log.runs.some((c) => c.join(" ") === "/usr/bin/open -a Orion"));
+  assert.ok(!log.runs.some((c) => c.join(" ").includes("ORION Link.app")));
+});
+
+test("services: disabled link with app up is left alone, no alerts, then re-enabling starts fresh", async () => {
+  const up = { ...ALL_UP, link: false };
+  const off = world({ up, services: { disabled: [LINK] } });
+  let written = null;
+  for (let i = 0; i < 4; i++) {
+    await runPass({ ...off.deps, now: () => T0 + i * MIN, readState: async () => written, writeState: async (s) => { written = s; } });
+  }
+  assert.deepEqual(relaunched(off.log), []);
+  assert.deepEqual(off.log.notes, []);
+  assert.equal(written.components.link.status, "up");
+  const on = world({ up, services: { disabled: [] } });
+  const r = await runPass({ ...on.deps, now: () => T0 + 5 * MIN, readState: async () => written });
+  assert.deepEqual(r.alerts, []);
+  assert.deepEqual(r.actions, [{ type: "relaunch", component: "link" }]);
+});
+
+test("services: disabled gateway produces no down alert", async () => {
+  const { deps, log } = world({ up: { ...ALL_UP, gateway: false }, services: { disabled: [GATEWAY] } });
+  let written = null;
+  for (let i = 0; i < 3; i++) {
+    await runPass({ ...deps, now: () => T0 + i * MIN, readState: async () => written, writeState: async (s) => { written = s; } });
+  }
+  assert.deepEqual(log.notes, []);
+});
+
+test("services: missing or garbage services file behaves as before", async () => {
+  for (const services of [null, "junk", { disabled: "x", shutdown: "yes" }]) {
+    const { deps, log } = world({ up: OLLAMA_DOWN, services });
+    const r = await runPass(deps);
+    assert.equal(r.suspended, undefined);
+    assert.deepEqual(r.actions, [{ type: "relaunch", component: "ollama" }]);
+    assert.ok(log.runs.some((c) => c.join(" ") === "/usr/bin/open -g -a Ollama"));
+  }
+});
+
+test("formatStatus shows disabled components as off, not down", () => {
+  const s = step(emptyState(), { ...ALL_UP, link: false }, T0).state;
+  const out = formatStatus(s, T0 + MIN, { disabled: [LINK] });
+  assert.match(out, /Phone link\s+off\s+\(disabled in Settings\)/);
+  assert.doesNotMatch(out, /DOWN/);
+});
+
+test("link: probed by process name and relaunched by opening the login item bundle", async () => {
+  const { deps, log } = world({ up: { ...ALL_UP, link: false } });
+  const r = await runPass(deps);
+  assert.ok(log.runs.some((c) => c.join(" ") === "/usr/bin/pgrep -x ORION Link"));
+  assert.ok(!log.runs.some((c) => c.includes("launchctl") || c[0] === "/bin/launchctl"));
+  assert.deepEqual(r.actions, [{ type: "relaunch", component: "link" }]);
+  assert.ok(log.runs.some((c) => c[0] === "/usr/bin/open" && c.includes("-g") && c.at(-1).endsWith("LoginItems/ORION Link.app")));
+  const healthy = world({ up: ALL_UP });
+  assert.equal((await runPass(healthy.deps, { dryRun: true })).probes.link, true);
+});
+
+test("services: disabled ollama is not relaunched, not warmed, not alerted", async () => {
+  const OLLAMA = "com.ollama.ollama";
+  const down = world({ up: OLLAMA_DOWN, services: { disabled: [OLLAMA] } });
+  let written = { ...emptyState(), pendingWarm: true };
+  for (let i = 0; i < 4; i++) {
+    await runPass({ ...down.deps, now: () => T0 + i * MIN, readState: async () => written, writeState: async (s) => { written = s; } });
+  }
+  assert.deepEqual(relaunched(down.log), []);
+  assert.deepEqual(down.log.notes, []);
+  assert.equal(written.pendingWarm, false);
+  // Running but disabled: still no warm.
+  const up = world({ state: { ...emptyState(), pendingWarm: true }, services: { disabled: [OLLAMA] } });
+  const r = await runPass(up.deps);
+  assert.equal(r.warm, null);
+  assert.ok(!up.log.fetches.some((f) => f.method === "POST"));
 });

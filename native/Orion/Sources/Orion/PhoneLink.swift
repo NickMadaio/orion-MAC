@@ -23,7 +23,7 @@ enum PhoneLink {
 
     /// Called at launch: keep the helper registered and running.
     static func ensureRunning() {
-        guard embedded else { return }
+        guard embedded, ServicesStore.live.isEnabled(helperID) else { return }
         if service.status != .enabled { try? service.register() }
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: helperID)
         // An update replaces the helper on disk but not the process: a helper
