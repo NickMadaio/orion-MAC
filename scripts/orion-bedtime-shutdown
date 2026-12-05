@@ -20,6 +20,7 @@ import { clockNow, controlledDir, isolated } from "./lib/clock.mjs";
 import { inWindow, tonightWindow } from "./lib/life/bedtime-window.mjs";
 import { armNight, emptyState, grantPass, guardStep, NUDGE_LEAD_MIN, setOverride } from "./lib/life/bedtime-shutdown.mjs";
 import { lockMac } from "./lib/life/lock-mac.mjs";
+import { toggleOn } from "./lib/toggles.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -91,6 +92,8 @@ function macSignal() {
 }
 
 async function guard() {
+  // Settings › Night & games › "Lock the Mac at bedtime" off: no nudge, no relock (2026-11-11).
+  if (!toggleOn("bedtimeLock", DIR)) return out({ ok: true, action: "off", why: "bedtime lock is off in Settings", say: "guard: off (Settings)" });
   const state = read();
   const r = guardStep({ now, window: tonightWindow(DIR, now), state, mac: macSignal() });
   if (dry) return out({ ok: true, dryRun: true, action: r.action, why: r.why, say: `guard: ${r.action} (${r.why})` });

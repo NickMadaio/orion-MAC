@@ -14,11 +14,11 @@
     "askFallback": "deny"
   },
   "counts": {
-    "total": 304,
-    "AUTO": 168,
-    "NOTIFY": 24,
-    "APPROVAL": 21,
-    "NEVER": 91
+    "total": 316,
+    "AUTO": 167,
+    "NOTIFY": 25,
+    "APPROVAL": 20,
+    "NEVER": 104
   },
   "availability": [
     {
@@ -817,6 +817,17 @@
     },
     {
       "kind": "action",
+      "name": "reminder_snooze",
+      "level": "AUTO",
+      "rule": "R3 default",
+      "because": "reversible, low risk, confined to reads or to state Orion owns",
+      "enforcedBy": "plugin gate (mechanical)",
+      "tier": "reminders",
+      "risk": "low",
+      "reversible": true
+    },
+    {
+      "kind": "action",
       "name": "scratch_folder_create_explicit",
       "level": "AUTO",
       "rule": "R3 default",
@@ -1392,23 +1403,6 @@
     },
     {
       "kind": "command",
-      "name": "env",
-      "level": "AUTO",
-      "rule": "R3 default, escape hatch",
-      "because": "reads at AUTO, but this entry can also launch other work (env CMD, find -exec, git push) — when used that way it takes the level of the effect, not of the command",
-      "enforcedBy": "exec allowlist (allow/deny only)",
-      "escapeHatch": true
-    },
-    {
-      "kind": "command",
-      "name": "fd",
-      "level": "AUTO",
-      "rule": "R3 default",
-      "because": "read-only inspection; note the allowlist matches the NAME, so its arguments are unconstrained",
-      "enforcedBy": "exec allowlist (allow/deny only)"
-    },
-    {
-      "kind": "command",
       "name": "fgrep",
       "level": "AUTO",
       "rule": "R3 default",
@@ -1422,15 +1416,6 @@
       "rule": "R3 default",
       "because": "read-only inspection; note the allowlist matches the NAME, so its arguments are unconstrained",
       "enforcedBy": "exec allowlist (allow/deny only)"
-    },
-    {
-      "kind": "command",
-      "name": "find",
-      "level": "AUTO",
-      "rule": "R3 default, escape hatch",
-      "because": "reads at AUTO, but this entry can also launch other work (env CMD, find -exec, git push) — when used that way it takes the level of the effect, not of the command",
-      "enforcedBy": "exec allowlist (allow/deny only)",
-      "escapeHatch": true
     },
     {
       "kind": "command",
@@ -1734,6 +1719,14 @@
     },
     {
       "kind": "command",
+      "name": "orion-reschedule",
+      "level": "AUTO",
+      "rule": "R3 default",
+      "because": "nothing in its source writes outside Orion's state or leaves the machine",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
       "name": "orion-runs",
       "level": "AUTO",
       "rule": "R3 default",
@@ -1801,8 +1794,8 @@
       "kind": "command",
       "name": "orion-wake",
       "level": "AUTO",
-      "rule": "R1/R2 from script source",
-      "because": "it writes only Orion's own state directory",
+      "rule": "R3 default",
+      "because": "nothing in its source writes outside Orion's state or leaves the machine",
       "enforcedBy": "exec allowlist (allow/deny only)"
     },
     {
@@ -2074,6 +2067,17 @@
     {
       "kind": "action",
       "name": "reminder_cancel",
+      "level": "NOTIFY",
+      "rule": "R2 irreversible",
+      "because": "the catalog marks it reversible: false — Orion cannot undo it, so Nick has to hear about it",
+      "enforcedBy": "plugin gate (mechanical)",
+      "tier": "reminders",
+      "risk": "low",
+      "reversible": false
+    },
+    {
+      "kind": "action",
+      "name": "reminder_done",
       "level": "NOTIFY",
       "rule": "R2 irreversible",
       "because": "the catalog marks it reversible: false — Orion cannot undo it, so Nick has to hear about it",
@@ -2376,14 +2380,6 @@
     },
     {
       "kind": "command",
-      "name": "orion-reschedule",
-      "level": "APPROVAL",
-      "rule": "R1/R2 from script source",
-      "because": "it removes a record that lives outside Orion's own state, and he has no inverse to run",
-      "enforcedBy": "exec allowlist (allow/deny only)"
-    },
-    {
-      "kind": "command",
       "name": "orion-standing",
       "level": "APPROVAL",
       "rule": "R1/R2 from script source",
@@ -2659,6 +2655,14 @@
     },
     {
       "kind": "command",
+      "name": "orion-eval-trend",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
       "name": "orion-focus",
       "level": "NEVER",
       "rule": "R0 unreachable",
@@ -2667,7 +2671,23 @@
     },
     {
       "kind": "command",
+      "name": "orion-focus-profile",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
       "name": "orion-focus-report",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
+      "name": "orion-focus-sites",
       "level": "NEVER",
       "rule": "R0 unreachable",
       "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
@@ -2731,6 +2751,14 @@
     },
     {
       "kind": "command",
+      "name": "orion-jobs",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
       "name": "orion-keys",
       "level": "NEVER",
       "rule": "R0 unreachable",
@@ -2740,6 +2768,14 @@
     {
       "kind": "command",
       "name": "orion-knowledge",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
+      "name": "orion-latency",
       "level": "NEVER",
       "rule": "R0 unreachable",
       "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
@@ -2796,6 +2832,14 @@
     {
       "kind": "command",
       "name": "orion-mail-watch",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
+      "name": "orion-memory-index",
       "level": "NEVER",
       "rule": "R0 unreachable",
       "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
@@ -2931,6 +2975,22 @@
     },
     {
       "kind": "command",
+      "name": "orion-recall-check",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
+      "name": "orion-reminders",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
       "name": "orion-remote-bridge",
       "level": "NEVER",
       "rule": "R0 unreachable",
@@ -2955,7 +3015,39 @@
     },
     {
       "kind": "command",
+      "name": "orion-replay",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
+      "name": "orion-replay-bakeoff",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
       "name": "orion-reset-session",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
+      "name": "orion-selfcheck",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
+      "name": "orion-selffix",
       "level": "NEVER",
       "rule": "R0 unreachable",
       "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
@@ -2972,6 +3064,14 @@
     {
       "kind": "command",
       "name": "orion-sign-setup",
+      "level": "NEVER",
+      "rule": "R0 unreachable",
+      "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",
+      "enforcedBy": "exec allowlist (allow/deny only)"
+    },
+    {
+      "kind": "command",
+      "name": "orion-site",
       "level": "NEVER",
       "rule": "R0 unreachable",
       "because": "not on the exec allowlist for agent 'main', where ask is off and askFallback is deny — the call is refused, it does not prompt",

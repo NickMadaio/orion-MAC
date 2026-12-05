@@ -15,6 +15,7 @@ import { evalMode } from "./lib/eval-mode.mjs";
 import { decide } from "./lib/life/sleep-nudge.mjs";
 import { tonightWindow } from "./lib/life/bedtime-window.mjs";
 import { armNight, emptyState } from "./lib/life/bedtime-shutdown.mjs";
+import { toggleOn } from "./lib/toggles.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -93,6 +94,8 @@ function runAct(action) {
     const r = spawnSync(process.execPath, [bin(name, file), ...argv], { encoding: "utf8", timeout: 30_000, env: process.env });
     return { ok: r.status === 0, status: r.status, detail: `${r.stdout || r.stderr || ""}`.trim().slice(0, 160) };
   };
+  // Settings › Night & games › "Lock the Mac at bedtime" off: no dim, lock, app quits or phone blocks at night; reminders still go (2026-11-11).
+  if (["dim", "lock-screen", "quit-app", "phone-block"].includes(action.type) && !toggleOn("bedtimeLock", DIR)) return { ok: false, skipped: "bedtime lock is off in Settings" };
   switch (action.type) {
     case "message": return sh("ORION_REACH_BIN", "orion-reach", [action.text, "--kind", "reminder", "--why", action.why, "--awake", "--no-queue"], false);
     case "dim": return sh("ORION_BEDTIME_ACT_BIN", "orion-bedtime-act", ["dim"], true);

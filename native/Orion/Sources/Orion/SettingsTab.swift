@@ -52,6 +52,7 @@ struct SettingsTab: View {
                     section("Orion core", hint: "the hologram on Home", order: 3) { core }
                     section("Quick open", hint: "icons at \(Int(iconScale * 100))%", order: 4) { quickOpen }
                     section("Push to talk", hint: state.pushToTalk.enabled ? "on" : "off", order: 5) { PushToTalkSettingsView(state: state) }
+                    section("Night & games", hint: "bedtime lockdown, game mode", order: 6) { NightGameSettings(mouse: mouse) }
                     section("Mouse", hint: mouse.devices.devices.contains { $0.connected } ? "\(mouse.devices.devices.first { $0.connected }?.name ?? "connected")" : "no mouse with extra buttons", order: 7) { MouseSettingsView(mouse: mouse) }
                     section("Background services", hint: "\(services.onCount) of \(services.installedCount) on", order: 8) { BackgroundServicesView(model: services) }
                     section("Voice timing", hint: "\(VoiceTuning.endpointingMs) ms before he answers", order: 6) { voice }
