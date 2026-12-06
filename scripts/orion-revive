@@ -52,13 +52,13 @@ const writeState = async (state) => {
 
 const deps = {
   home: HOME,
+  now: () => Date.now(),
   services: () => readJson(SERVICES),
   exists: existsSync,
   isLoaded: async (label) => (await run("/bin/launchctl", ["print", `gui/${UID}/${label}`])).code === 0,
   bootstrap: async (label) => {
     const res = await run("/bin/launchctl", ["bootstrap", `gui/${UID}`, join(HOME, "Library/LaunchAgents", `${label}.plist`)]);
-    if (res.code !== 0) console.error(`  launchctl bootstrap ${label} exited ${res.code}: ${res.out.trim().slice(0, 200)}`);
-    return res.code === 0;
+    return res.code === 0 || `launchctl bootstrap exited ${res.code}: ${res.out.trim().slice(0, 200)}`;
   },
   alert: async (text) => {
     const res = await run(process.execPath, [ALERT, text]);
