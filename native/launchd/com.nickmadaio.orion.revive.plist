@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!--
-  Model-free reviver: one pass a minute. Loads any ORION LaunchAgent that should be running and is not (a hand-run
-  bootout, say), and alerts Discord after 3 failed passes in a row. Honours services.json (Full Shutdown, Settings
-  switches). Deliberately NOT in BackgroundService.all, so neither can boot it out. Installed by hand; see README.
--->
+<!-- Reloads booted-out ORION LaunchAgents. Installed by hand: see README-watchdog.md. -->
 <plist version="1.0">
   <dict>
     <key>Label</key>

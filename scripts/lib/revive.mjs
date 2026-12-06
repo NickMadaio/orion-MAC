@@ -20,19 +20,19 @@ export const ALERT_RETRY_MAX_MS = 30 * 60_000;
 // alertTries/retryAt back off a failing alert script (webhook off, no network) instead of hammering it every pass.
 export const emptyState = () => ({ fails: 0, alerted: false, pending: null, down: [], alertTries: 0, retryAt: 0 });
 
+// Saved file over defaults; the guards only stop a corrupt file from crashing a pass.
 export function normaliseState(raw) {
-  const s = raw && typeof raw === "object" ? raw : {};
+  const s = { ...emptyState(), ...(raw && typeof raw === "object" ? raw : {}) };
   return {
-    fails: Number.isInteger(s.fails) && s.fails >= 0 ? s.fails : 0,
-    alerted: s.alerted === true,
-    pending: s.pending === "down" || s.pending === "back" ? s.pending : null,
-    down: Array.isArray(s.down) ? s.down.filter((l) => typeof l === "string") : [],
-    alertTries: Number.isInteger(s.alertTries) && s.alertTries >= 0 ? s.alertTries : 0,
-    retryAt: Number.isFinite(s.retryAt) ? s.retryAt : 0,
+    ...s,
+    fails: Number(s.fails) || 0,
+    alertTries: Number(s.alertTries) || 0,
+    retryAt: Number(s.retryAt) || 0,
+    down: Array.isArray(s.down) ? s.down : [],
   };
 }
 
-const shortName = (label) => label.replace(/^(ai\.openclaw|com\.nickmadaio\.orion)\./, "");
+const shortName = (label) => label.split(".").pop();
 
 // The user's off switches. An unreadable file means "nothing off", the same reading the watchdog uses.
 function wanted(services) {
@@ -52,7 +52,7 @@ export function nextState(prev, stillDown) {
 }
 
 const messageFor = (state) => state.pending === "down"
-  ? `ORION is down: ${state.down.map(shortName).join(", ")} not loaded. revive could not load ${state.down.length > 1 ? "them" : "it"}.`
+  ? `ORION is down: ${state.down.map(shortName).join(", ")} not loaded. revive could not reload.`
   : "ORION is back: every background service is loaded again.";
 
 // A failed alert leaves `pending` set and waits 1, 2, 4 ... min (cap 30) before the next try; success clears it.
@@ -81,15 +81,13 @@ async function bootstrapMissing(deps, labels, alreadyDown) {
   return failed;
 }
 
-const sameState = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-
 export async function runPass(deps, { dryRun = false } = {}) {
   const services = await deps.services();
   const now = deps.now ? deps.now() : Date.now();
   if (services?.shutdown === true) {
     // The user stopped ORION on purpose. Forget the outage so it cannot leak into the next one. A landed "down" alert
     // is cleared without a "back" message: "ORION is back" would be false while it is deliberately off.
-    if (!dryRun && !sameState(normaliseState(await deps.readState()), emptyState())) await deps.writeState(emptyState());
+    if (!dryRun) await deps.writeState(emptyState());
     return { suspended: "shutdown", wouldLoad: [], stillDown: [] };
   }
   const home = deps.home ?? "";
