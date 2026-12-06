@@ -177,16 +177,16 @@ export const OPERATIONAL_CONFIG: Readonly<Record<string, ConfigSetting>> = {
   "agents.defaults.model.primary": {
     kind: "model_id",
     description:
-      "The model Orion thinks with. Restricted to providers already configured.",
+      "The model Orion thinks with. Restricted to installed local models.",
   },
   "agents.defaults.model.fallbacks": {
     kind: "model_id_array",
     max: 6,
-    description: "Ordered fallbacks when the primary model is unavailable.",
+    description: "Ordered fallbacks when the primary model is unavailable. Restricted to installed local models.",
   },
   "agents.defaults.utilityModel": {
     kind: "model_id",
-    description: "The small model used for summaries and routing.",
+    description: "The small model used for summaries and routing. Restricted to installed local models.",
   },
   "agents.defaults.timeoutSeconds": {
     kind: "integer",
@@ -510,10 +510,24 @@ export function requiresGateSelfTest(file: string): boolean {
   return ENFORCEMENT_PLUGIN_FILES.includes(file);
 }
 
-/** `provider/model`, where the provider half has to already exist in the config. */
-const MODEL_ID = /^[a-z0-9][a-z0-9_-]*\/[A-Za-z0-9._:-]{1,80}$/;
+/**
+ * `ollama/<name>` and nothing else (REQ-185). Orion may switch models without
+ * approval, so the only models he may name are local ones; a cloud id here
+ * would be a self-switch to a paid provider with no card shown.
+ */
+const OLLAMA_MODEL_ID = /^ollama\/[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;
+const LOCAL_MODEL_HINT = "value must be an installed local model such as ollama/qwen3.5:9b";
 const NUMERIC = /^[0-9]+(?:\.[0-9]+)?$/;
 const TOOL_NAME = /^[A-Za-z0-9_:.-]{1,64}$/;
+
+/** Shape always; membership in `installed` (names without the `ollama/` prefix) when it is given. */
+function modelIdIssues(value: unknown, installed?: readonly string[]): string[] {
+  if (typeof value !== "string" || !OLLAMA_MODEL_ID.test(value)) return [LOCAL_MODEL_HINT];
+  if (installed && !installed.includes(value.slice("ollama/".length))) {
+    return [`${value} is not installed on this Mac`];
+  }
+  return [];
+}
 
 /**
  * Range- and shape-check a value before anything writes it.
@@ -527,6 +541,7 @@ const TOOL_NAME = /^[A-Za-z0-9_:.-]{1,64}$/;
 export function validateConfigValue(
   setting: ConfigSetting,
   value: unknown,
+  installed?: readonly string[],
 ): string[] {
   const range = (n: number): string[] =>
     (setting.min !== undefined && n < setting.min) ||
@@ -553,17 +568,13 @@ export function validateConfigValue(
       }
       return range(Number(value));
     case "model_id":
-      return typeof value === "string" && MODEL_ID.test(value)
-        ? []
-        : ["value must be a model id such as anthropic/claude-haiku-4-5-20251001"];
+      return modelIdIssues(value, installed);
     case "model_id_array":
       if (!Array.isArray(value)) return ["value must be a list of model ids"];
       if (setting.max !== undefined && value.length > setting.max) {
         return [`value must hold at most ${setting.max} entries`];
       }
-      return value.every((entry) => typeof entry === "string" && MODEL_ID.test(entry))
-        ? []
-        : ["every entry must be a model id such as ollama/llama3.2:3b"];
+      return value.flatMap((entry) => modelIdIssues(entry, installed));
     case "string_array":
       if (!Array.isArray(value)) return ["value must be a list of names"];
       if (value.length > 64) return ["value must hold at most 64 entries"];

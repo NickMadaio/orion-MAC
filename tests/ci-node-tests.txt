@@ -200,6 +200,7 @@ tests/orion-latency.test.mjs
 tests/orion-mouse.test.mjs
 tests/orion-questions.test.mjs
 tests/orion-remember-dedupe.test.mjs
+tests/orion-repair-classify.test.mjs
 tests/orion-replay-json.test.mjs
 tests/orion-selfcheck.test.mjs
 tests/orion-selffix.test.mjs

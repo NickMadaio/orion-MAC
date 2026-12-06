@@ -3134,6 +3134,60 @@ describe("self-repair: widening authority requires that Nick asked", () => {
         expect(validateConfigValue(setting, "2600")).not.toHaveLength(0);
         expect(validateConfigValue(setting, true)).not.toHaveLength(0);
     });
+    /* ------------------------------ model ids: installed local models only */
+    describe("model id settings (REQ-185)", () => {
+        const primary = OPERATIONAL_CONFIG["agents.defaults.model.primary"];
+        const fallbacks = OPERATIONAL_CONFIG["agents.defaults.model.fallbacks"];
+        const refusedIds = [
+            "anthropic/claude-sonnet-5",
+            "openai/gpt-5",
+            "ollama/",
+            "ollama/a/b",
+            "hf.co/some/model",
+            42,
+            null,
+        ];
+        it("refuses anything but an ollama/ id for a model_id setting", () => {
+            for (const id of refusedIds) {
+                expect(validateConfigValue(primary, id), String(id)).not.toHaveLength(0);
+            }
+        });
+        it("names an installed local model in the refusal", () => {
+            const [message] = validateConfigValue(primary, "anthropic/claude-sonnet-5");
+            expect(message).toContain("installed local model");
+            expect(message).toContain("ollama/qwen3.5:9b");
+            expect(message).not.toContain("anthropic/claude-haiku");
+        });
+        it("checks shape only without an installed list, and membership with one", () => {
+            expect(validateConfigValue(primary, "ollama/qwen3.5:9b")).toHaveLength(0);
+            expect(validateConfigValue(primary, "ollama/qwen3.5:9b", ["qwen3.5:9b"])).toHaveLength(0);
+            const missing = validateConfigValue(primary, "ollama/qwen3.5:9b", []);
+            expect(missing.join(" ")).toContain("not installed");
+            expect(validateConfigValue(primary, "ollama/llama3.2:3b", ["qwen3.5:9b"])).not.toHaveLength(0);
+        });
+        it("refuses a list with one cloud entry among local ones", () => {
+            expect(validateConfigValue(fallbacks, ["ollama/llama3.2:3b", "ollama/qwen3.5:9b"])).toHaveLength(0);
+            expect(validateConfigValue(fallbacks, ["ollama/llama3.2:3b", "anthropic/claude-sonnet-5"])).not.toHaveLength(0);
+            expect(validateConfigValue(fallbacks, ["ollama/llama3.2:3b", "ollama/gone:1b"], ["llama3.2:3b"])
+                .join(" ")).toContain("not installed");
+        });
+        it("rejects a plan that sets a cloud model and accepts a local one", () => {
+            for (const key of [
+                "agents.defaults.model.primary",
+                "agents.defaults.utilityModel",
+                "agents.defaults.model.fallbacks",
+            ]) {
+                const list = key.endsWith("fallbacks");
+                const cloud = "anthropic/claude-sonnet-5";
+                const local = "ollama/qwen3.5:9b";
+                const bad = validateWith([repairStep("self_config_set", { key, value: list ? [cloud] : cloud })], [userInput]);
+                expect(bad.status, key).toBe("rejected");
+                expect(codes(bad), key).toContain("invalid_argument");
+                const good = validateWith([repairStep("self_config_set", { key, value: list ? [local] : local })], [userInput]);
+                expect(good.status, key).toBe("ready");
+            }
+        });
+    });
     /* ----------------------------------------------------- the catalog shape */
     it("gives every authority action the full set of gates", () => {
         for (const action of [

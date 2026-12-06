@@ -29,6 +29,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { modelConfigIssues } from "./orion-repair-models.mjs";
 
 const [dist, command, ...rest] = process.argv.slice(2);
 
@@ -96,7 +97,7 @@ switch (command) {
       emit({ issues: [`value must be valid JSON: ${error.message}`] });
       break;
     }
-    emit({ issues: policy.validateConfigValue(decision.setting, value), value });
+    emit({ issues: await modelConfigIssues(policy, decision.setting, value), value });
     break;
   }
 

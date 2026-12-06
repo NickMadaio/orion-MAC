@@ -159,4 +159,4 @@ export declare function requiresGateSelfTest(file: string): boolean;
  * credentials makes him mute. Refusing here means the refusal arrives as a
  * sentence Orion can read out, before the file is touched.
  */
-export declare function validateConfigValue(setting: ConfigSetting, value: unknown): string[];
+export declare function validateConfigValue(setting: ConfigSetting, value: unknown, installed?: readonly string[]): string[];
