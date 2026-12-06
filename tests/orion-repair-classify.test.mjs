@@ -60,3 +60,16 @@ test("a shape error is reported without asking Ollama", async () => {
 test("settings that are not model ids never call Ollama", async () => {
   assert.deepEqual(await issues(boolSetting, true, downFetch), []);
 });
+
+test("an Ollama cloud model is refused even when /api/tags lists it", async () => {
+  for (const name of ["gpt-oss:120b-cloud", "x:cloud"]) {
+    const found = await issues(primary, `ollama/${name}`, tagsFetch([name]));
+    assert.deepEqual(found, [`ollama/${name} runs in Ollama's cloud, not on this Mac`]);
+  }
+});
+
+test("a missing tag matches the installed :latest, and the reverse", async () => {
+  assert.deepEqual(await issues(primary, "ollama/nomic-embed-text", tagsFetch(["nomic-embed-text:latest"])), []);
+  assert.deepEqual(await issues(primary, "ollama/x:latest", tagsFetch(["x:latest"])), []);
+  assert.match((await issues(primary, "ollama/x", tagsFetch(["x:7b"]))).join(" "), /not installed/);
+});

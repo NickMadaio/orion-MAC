@@ -3165,6 +3165,21 @@ describe("self-repair: widening authority requires that Nick asked", () => {
             expect(missing.join(" ")).toContain("not installed");
             expect(validateConfigValue(primary, "ollama/llama3.2:3b", ["qwen3.5:9b"])).not.toHaveLength(0);
         });
+        it("refuses Ollama cloud models, which run on ollama.com", () => {
+            for (const id of ["ollama/gpt-oss:120b-cloud", "ollama/qwen3-coder:480b-cloud", "ollama/x:cloud"]) {
+                expect(validateConfigValue(primary, id), id).toEqual([
+                    `${id} runs in Ollama's cloud, not on this Mac`,
+                ]);
+                expect(validateConfigValue(primary, id, [id.slice(7)]), id).not.toHaveLength(0);
+            }
+            expect(validateConfigValue(primary, "ollama/cloudy:7b")).toHaveLength(0);
+        });
+        it("treats a missing tag as :latest when matching installed models", () => {
+            expect(validateConfigValue(primary, "ollama/nomic-embed-text", ["nomic-embed-text:latest"])).toHaveLength(0);
+            expect(validateConfigValue(primary, "ollama/x:latest", ["x:latest"])).toHaveLength(0);
+            expect(validateConfigValue(primary, "ollama/x:latest", ["x"])).toHaveLength(0);
+            expect(validateConfigValue(primary, "ollama/x", ["x:7b"])).not.toHaveLength(0);
+        });
         it("refuses a list with one cloud entry among local ones", () => {
             expect(validateConfigValue(fallbacks, ["ollama/llama3.2:3b", "ollama/qwen3.5:9b"])).toHaveLength(0);
             expect(validateConfigValue(fallbacks, ["ollama/llama3.2:3b", "anthropic/claude-sonnet-5"])).not.toHaveLength(0);

@@ -520,10 +520,21 @@ const LOCAL_MODEL_HINT = "value must be an installed local model such as ollama/
 const NUMERIC = /^[0-9]+(?:\.[0-9]+)?$/;
 const TOOL_NAME = /^[A-Za-z0-9_:.-]{1,64}$/;
 
-/** Shape always; membership in `installed` (names without the `ollama/` prefix) when it is given. */
+/** Ollama lists cloud models (`x:cloud`, `x:120b-cloud`) beside local ones; they run on ollama.com. */
+const isOllamaCloudTag = (name: string): boolean => {
+  const tag = name.includes(":") ? name.slice(name.indexOf(":") + 1) : "";
+  return tag === "cloud" || tag.endsWith("-cloud");
+};
+
+/** Ollama reports `name:latest` for a model pulled without a tag. */
+const withTag = (name: string): string => (name.includes(":") ? name : `${name}:latest`);
+
+/** Shape and cloud tags always; membership in `installed` (names without the `ollama/` prefix) when it is given. */
 function modelIdIssues(value: unknown, installed?: readonly string[]): string[] {
   if (typeof value !== "string" || !OLLAMA_MODEL_ID.test(value)) return [LOCAL_MODEL_HINT];
-  if (installed && !installed.includes(value.slice("ollama/".length))) {
+  const name = value.slice("ollama/".length);
+  if (isOllamaCloudTag(name)) return [`${value} runs in Ollama's cloud, not on this Mac`];
+  if (installed && !installed.map(withTag).includes(withTag(name))) {
     return [`${value} is not installed on this Mac`];
   }
   return [];
