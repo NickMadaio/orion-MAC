@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+/*
+ Model-free reviver for ORION's LaunchAgents. One pass per invocation (launchd StartInterval 60).
+
+   orion-revive             load any wanted agent that is not loaded; alert after 3 failed passes in a row
+   orion-revive --dry-run   read-only: print what it WOULD load; bootstraps, alerts and writes nothing
+
+ Honours services.json (the app's switches): nothing happens on `shutdown: true`, and a `disabled` label is left alone.
+ Never kickstarts and never touches a loaded job. The alert goes straight to scripts/orion-discord-alert (a plain curl),
+ not orion-notify, so a bad remote.json, a held lock, quiet hours or a dead gateway cannot swallow it.
+ State (pass count, alert sent, retry pending): ~/.openclaw/orion-controlled/revive.json.
+*/
+import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomBytes } from "node:crypto";
+import { runPass } from "./lib/revive.mjs";
+
+const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+const HOME = homedir();
+const UID = process.getuid();
+const STATE = process.env.ORION_REVIVE_STATE || join(HOME, ".openclaw/orion-controlled/revive.json");
+const SERVICES = process.env.ORION_SERVICES_STATE || join(HOME, ".openclaw/orion-controlled/services.json");
+const ALERT = process.env.ORION_DISCORD_ALERT_BIN || join(ROOT, "scripts/orion-discord-alert");
+
+const dryRun = process.argv.includes("--dry-run");
+const unknown = process.argv.slice(2).filter((a) => a !== "--dry-run");
+if (unknown.length) {
+  console.error(`orion-revive: unknown argument "${unknown[0]}". Use: (none) | --dry-run`);
+  process.exit(2);
+}
+
+const run = (cmd, argv) => new Promise((resolve) => {
+  execFile(cmd, argv, { timeout: 30_000 }, (error, stdout, stderr) => {
+    resolve({ code: error ? (typeof error.code === "number" ? error.code : 1) : 0, out: `${stdout ?? ""}${stderr ?? ""}` });
+  });
+});
+
+const readJson = async (path) => {
+  try { return JSON.parse(await readFile(path, "utf8")); } catch { return null; }
+};
+
+const writeState = async (state) => {
+  await mkdir(dirname(STATE), { recursive: true });
+  const tmp = `${STATE}.tmp-${randomBytes(4).toString("hex")}`;
+  await writeFile(tmp, JSON.stringify(state, null, 2));
+  await rename(tmp, STATE);
+};
+
+const deps = {
+  home: HOME,
+  services: () => readJson(SERVICES),
+  exists: existsSync,
+  isLoaded: async (label) => (await run("/bin/launchctl", ["print", `gui/${UID}/${label}`])).code === 0,
+  bootstrap: async (label) => {
+    const res = await run("/bin/launchctl", ["bootstrap", `gui/${UID}`, join(HOME, "Library/LaunchAgents", `${label}.plist`)]);
+    if (res.code !== 0) console.error(`  launchctl bootstrap ${label} exited ${res.code}: ${res.out.trim().slice(0, 200)}`);
+    return res.code === 0;
+  },
+  alert: async (text) => {
+    const res = await run(process.execPath, [ALERT, text]);
+    if (res.code !== 0) throw new Error(`orion-discord-alert exited ${res.code}: ${res.out.trim().slice(0, 200)}`);
+  },
+  readState: () => readJson(STATE),
+  writeState,
+  log: (msg) => console.log(`${new Date().toISOString()} ${msg}`),
+};
+
+try {
+  const result = await runPass(deps, { dryRun });
+  if (result.suspended) console.log(`suspended: Orion was fully shut down from the app, so revive is standing by`);
+  else if (dryRun) console.log(result.wouldLoad.length ? `[dry-run] would load: ${result.wouldLoad.join(", ")}` : "[dry-run] nothing to load");
+  process.exit(result.stillDown.length ? 1 : 0);
+} catch (error) {
+  console.error(`orion-revive failed: ${error.message}`);
+  process.exit(1);
+}

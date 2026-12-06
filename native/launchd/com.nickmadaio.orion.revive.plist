@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Model-free reviver: one pass a minute. Loads any ORION LaunchAgent that should be running and is not (a hand-run
+  bootout, say), and alerts Discord after 3 failed passes in a row. Honours services.json (Full Shutdown, Settings
+  switches). Deliberately NOT in BackgroundService.all, so neither can boot it out. Installed by hand; see README.
+-->
+<plist version="1.0">
+  <dict>
+    <key>Label</key>
+    <string>com.nickmadaio.orion.revive</string>
+    <key>ProgramArguments</key>
+    <array>
+      <string>__NODE__</string>
+      <string>__REPO__/scripts/orion-revive</string>
+    </array>
+    <key>StartInterval</key>
+    <integer>60</integer>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Background</string>
+    <key>StandardOutPath</key>
+    <string>__HOME__/.openclaw/logs/orion-revive.log</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/.openclaw/logs/orion-revive.log</string>
+  </dict>
+</plist>

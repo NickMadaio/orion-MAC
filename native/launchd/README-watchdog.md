@@ -59,3 +59,26 @@ rm ~/Library/LaunchAgents/com.nickmadaio.orion.{watchdog,ollama-env}.plist
 launchctl unsetenv OLLAMA_MAX_LOADED_MODELS
 rm -f ~/.openclaw/orion-controlled/watchdog.json
 ```
+
+## orion-revive: load back what was booted out
+`scripts/orion-revive` (label `com.nickmadaio.orion.revive`, one pass a minute) loads any of gateway, tts, voiceid, remote,
+watchdog and ollama-env that is not loaded but has a plist. It does nothing on Full Shutdown, skips a label switched off in
+Settings, never kickstarts and never touches a loaded job. After 3 failed passes in a row it sends one Discord alert
+(`scripts/orion-discord-alert`, retried on later passes until it lands) and one "back" message on recovery. State:
+`~/.openclaw/orion-controlled/revive.json`. Stop ORION with Settings or Full Shutdown, never `launchctl bootout` by hand.
+
+```sh
+REPO=$HOME/Desktop/ORION
+LA=$HOME/Library/LaunchAgents
+mkdir -p $HOME/.openclaw/logs
+sed -e "s#__NODE__#$(command -v node)#" -e "s#__REPO__#$REPO#g" -e "s#__HOME__#$HOME#g" \
+  $REPO/native/launchd/com.nickmadaio.orion.revive.plist > $LA/com.nickmadaio.orion.revive.plist
+plutil -lint $LA/com.nickmadaio.orion.revive.plist
+node $REPO/scripts/orion-revive --dry-run                   # read-only: lists what it would load
+launchctl bootstrap gui/$(id -u) $LA/com.nickmadaio.orion.revive.plist
+```
+Rollback:
+```sh
+launchctl bootout gui/$(id -u)/com.nickmadaio.orion.revive
+rm ~/Library/LaunchAgents/com.nickmadaio.orion.revive.plist ~/.openclaw/orion-controlled/revive.json
+```
