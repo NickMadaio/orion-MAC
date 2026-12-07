@@ -249,6 +249,7 @@ tests/review-1031-displace.test.mjs
 tests/review-1031-life.test.mjs
 tests/review-1031-plan-loop.test.mjs
 tests/review-1031-reach.test.mjs
+tests/revive.test.mjs
 tests/scheduling-notification-policy.test.mjs
 tests/scripts-executable.test.mjs
 tests/selfcheck-diagnose.test.mjs
